@@ -25,6 +25,9 @@ public sealed class CarDto
 
     [Range(0.01, 100000)]
     public decimal PricePerMonth { get; set; }
+
+    [EnumDataType(typeof(CarStatus))]
+    public CarStatus Status { get; set; } = CarStatus.Available;
 }
 
 public sealed record CarResponseDto(
@@ -37,12 +40,13 @@ public sealed record CarResponseDto(
     decimal PricePerDay,
     decimal PricePerWeek,
     decimal PricePerMonth,
+    CarStatus Status,
     DateTime CreatedAt,
     DateTime UpdatedAt)
 {
     public static CarResponseDto From(Car car) => new(
         car.Id, car.Brand, car.Model, car.Type, car.PlateNo, car.Colour,
-        car.PricePerDay, car.PricePerWeek, car.PricePerMonth,
+        car.PricePerDay, car.PricePerWeek, car.PricePerMonth, car.Status,
         car.CreatedAt, car.UpdatedAt);
 }
 
@@ -57,6 +61,7 @@ public static class CarDtoMapping
         Colour = dto.Colour,
         PricePerDay = dto.PricePerDay,
         PricePerWeek = dto.PricePerWeek,
-        PricePerMonth = dto.PricePerMonth
+        PricePerMonth = dto.PricePerMonth,
+        Status = dto.Status
     };
 }

@@ -73,11 +73,19 @@ namespace CarRentalAPI.Middleware
                     response.Message = conflictEx.Message;
                     break;
 
-                case DbUpdateException updateException when
-                    updateException.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation }:
+                case DbUpdateConcurrencyException:
                     context.Response.StatusCode = (int)HttpStatusCode.Conflict;
                     response.Success = false;
-                    response.Message = "A record with the same unique value already exists.";
+                    response.Message = "The record changed while this request was being processed. Reload it and try again.";
+                    break;
+
+                case DbUpdateException updateException when
+                    FindPostgresException(updateException)?.SqlState is PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.ExclusionViolation:
+                    context.Response.StatusCode = (int)HttpStatusCode.Conflict;
+                    response.Success = false;
+                    response.Message = FindPostgresException(updateException)?.SqlState == PostgresErrorCodes.ExclusionViolation
+                        ? "The requested car dates overlap another blocking booking."
+                        : "A record with the same unique value already exists.";
                     break;
 
                 default:
@@ -101,6 +109,17 @@ namespace CarRentalAPI.Middleware
 
             var result = JsonSerializer.Serialize(response, options);
             await context.Response.WriteAsync(result);
+        }
+
+        private static PostgresException? FindPostgresException(Exception exception)
+        {
+            for (var current = exception; current is not null; current = current.InnerException!)
+            {
+                if (current is PostgresException postgresException)
+                    return postgresException;
+            }
+
+            return null;
         }
     }
 

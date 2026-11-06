@@ -9,6 +9,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<Car> Cars { get; set; }
     public DbSet<Booking> Bookings { get; set; }
     public DbSet<RefreshToken> RefreshTokens { get; set; }
+    public DbSet<BookingStatusHistory> BookingStatusHistory { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -47,6 +48,11 @@ public class ApplicationDbContext : DbContext
         {
             entity.Property(c => c.CreatedAt).HasDefaultValueSql("now()");
             entity.Property(c => c.UpdatedAt).HasDefaultValueSql("now()");
+            entity.Property(c => c.Status)
+                .HasConversion<string>()
+                .HasMaxLength(20)
+                .HasDefaultValue(CarStatus.Available);
+            entity.Property(c => c.Version).IsRowVersion();
 
             // ✅ Indexes for performance
             entity.HasIndex(c => c.PlateNo)
@@ -64,6 +70,9 @@ public class ApplicationDbContext : DbContext
             entity.Property(b => b.EndDate).HasColumnType("date");
             entity.Property(b => b.CreatedAt).HasDefaultValueSql("now()");
             entity.Property(b => b.UpdatedAt).HasDefaultValueSql("now()");
+            entity.Property(b => b.LateFee).HasPrecision(18, 2).HasDefaultValue(0m);
+            entity.Property(b => b.Version).IsRowVersion();
+            entity.Property(b => b.CancellationReason).HasMaxLength(500);
 
             // ✅ Indexes for performance - Critical for overlap checks!
             entity.HasIndex(b => new { b.CarId, b.StartDate, b.EndDate })
@@ -88,6 +97,21 @@ public class ApplicationDbContext : DbContext
                   .WithMany()
                   .HasForeignKey(b => b.UserId)
                   .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<BookingStatusHistory>(entity =>
+        {
+            entity.Property(history => history.ChangedAt).HasDefaultValueSql("now()");
+            entity.Property(history => history.Note).HasMaxLength(1000);
+            entity.HasOne(history => history.Booking)
+                .WithMany()
+                .HasForeignKey(history => history.BookingId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(history => history.ChangedByUser)
+                .WithMany()
+                .HasForeignKey(history => history.ChangedByUserId)
+                .OnDelete(DeleteBehavior.SetNull);
+            entity.HasIndex(history => new { history.BookingId, history.ChangedAt });
         });
 
         // ===== REFRESH TOKEN CONFIGURATION =====

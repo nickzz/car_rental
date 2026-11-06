@@ -41,7 +41,7 @@ public class UsersController : ControllerBase
         var accessToken = Request.Headers["Authorization"].ToString().Replace("Bearer ", "");
         if (string.IsNullOrEmpty(accessToken))
         {
-            return BadRequest(ApiResponse.ErrorResult("Access token is required in Authorization header"));
+            return BadRequest(ApiResponse.ErrorResult("Access token is required in Authorization header."));
         }
 
         var tokens = await _authService.RefreshToken(dto, accessToken);

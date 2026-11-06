@@ -110,6 +110,7 @@ builder.Services.AddScoped<CarService>();
 builder.Services.AddScoped<RentalService>();
 builder.Services.AddScoped<TokenService>();
 builder.Services.AddHostedService<TokenCleanupService>();
+builder.Services.AddHostedService<BookingHoldExpirationService>();
 
 var jwtKey = builder.Configuration["Jwt:Key"]
     ?? throw new InvalidOperationException("JWT signing key is not configured. Set it with .NET User Secrets.");

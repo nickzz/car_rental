@@ -17,7 +17,8 @@ public class CarService
 
         return await _context.Cars
             .AsNoTracking()
-            .Where(car => !_context.Bookings.Any(booking =>
+            .Where(car => car.Status == CarStatus.Available &&
+                !_context.Bookings.Any(booking =>
                 booking.CarId == car.Id &&
                 BookingStatusRules.BlockingStatuses.Contains(booking.Status) &&
                 booking.StartDate < end && start < booking.EndDate))
@@ -63,6 +64,7 @@ public class CarService
         car.PricePerDay = updatedCar.PricePerDay;
         car.PricePerWeek = updatedCar.PricePerWeek;
         car.PricePerMonth = updatedCar.PricePerMonth;
+        car.Status = updatedCar.Status;
 
         await _context.SaveChangesAsync();
     }
@@ -72,15 +74,22 @@ public class CarService
         var car = await _context.Cars.FindAsync(id)
             ?? throw new NotFoundException($"Car with ID {id} not found");
 
-        var hasBlockingBookings = await _context.Bookings.AnyAsync(booking =>
-            booking.CarId == id && BookingStatusRules.BlockingStatuses.Contains(booking.Status));
+        var today = DateOnly.FromDateTime(DateTime.UtcNow).ToDateTime(TimeOnly.MinValue);
+        var hasActiveBookings = await _context.Bookings.AnyAsync(booking =>
+            booking.CarId == id &&
+            BookingStatusRules.BlockingStatuses.Contains(booking.Status) &&
+            booking.StartDate <= today && today < booking.EndDate);
 
-        if (hasBlockingBookings)
-            throw new ConflictException("A car with a blocking booking cannot be deleted.");
+        if (hasActiveBookings)
+            throw new ConflictException("A car with an active booking cannot be deleted.");
 
         var hasBookingHistory = await _context.Bookings.AnyAsync(booking => booking.CarId == id);
         if (hasBookingHistory)
-            throw new ConflictException("A car with booking history cannot be deleted.");
+        {
+            car.Status = CarStatus.Retired;
+            await _context.SaveChangesAsync();
+            return;
+        }
 
         _context.Cars.Remove(car);
         await _context.SaveChangesAsync();
