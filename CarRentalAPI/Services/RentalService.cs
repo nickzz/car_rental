@@ -104,9 +104,11 @@ public class RentalService
             booking.TotalPrice, booking.CreatedAt));
     }
 
-    public async Task<IEnumerable<AdminBookingResponseDto>> GetPendingApplications() =>
-        (await GetAdminBookings(new BookingAdminFilterDto { Status = nameof(BookingStatus.Pending), PageSize = 100 }))
-        .Items;
+    public Task<PagedResult<AdminBookingResponseDto>> GetPendingApplications(BookingAdminFilterDto filter)
+    {
+        filter.Status = nameof(BookingStatus.Pending);
+        return GetAdminBookings(filter);
+    }
 
     public async Task<PagedResult<AdminBookingResponseDto>> GetAdminBookings(BookingAdminFilterDto filter)
     {

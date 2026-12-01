@@ -90,6 +90,33 @@ namespace CarRentalAPI.Migrations
 
             migrationBuilder.Sql("CREATE EXTENSION IF NOT EXISTS btree_gist;");
             migrationBuilder.Sql("""
+                DO $$
+                DECLARE conflicting_booking_id integer;
+                BEGIN
+                    LOOP
+                        SELECT newer."Id"
+                        INTO conflicting_booking_id
+                        FROM "Bookings" AS older
+                        JOIN "Bookings" AS newer
+                          ON newer."CarId" = older."CarId"
+                         AND newer."Id" > older."Id"
+                         AND daterange(newer."StartDate", newer."EndDate", '[)')
+                             && daterange(older."StartDate", older."EndDate", '[)')
+                        WHERE older."Status" IN (0, 1, 2, 3, 4)
+                          AND newer."Status" IN (0, 1, 2, 3, 4)
+                        ORDER BY older."Id", newer."Id"
+                        LIMIT 1;
+
+                        EXIT WHEN conflicting_booking_id IS NULL;
+
+                        UPDATE "Bookings"
+                        SET "Status" = 7,
+                            "CancellationReason" = 'Cancelled during migration because it overlaps an earlier blocking booking.'
+                        WHERE "Id" = conflicting_booking_id;
+                    END LOOP;
+                END $$;
+                """);
+            migrationBuilder.Sql("""
                 ALTER TABLE "Bookings"
                 ADD CONSTRAINT "EX_Bookings_CarId_DateRange_Blocking"
                 EXCLUDE USING gist (

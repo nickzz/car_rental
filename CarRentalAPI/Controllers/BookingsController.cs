@@ -37,10 +37,10 @@ public class BookingsController : ControllerBase
 
     [Authorize(Roles = "Admin")]
     [HttpGet("pending")]
-    public async Task<IActionResult> GetPendingApplications()
+    public async Task<IActionResult> GetPendingApplications([FromQuery] BookingAdminFilterDto filter)
     {
-        var bookings = await _rentalService.GetPendingApplications();
-        return Ok(ApiResponse<IEnumerable<AdminBookingResponseDto>>.SuccessResponse(bookings));
+        var bookings = await _rentalService.GetPendingApplications(filter);
+        return Ok(ApiResponse<PagedResult<AdminBookingResponseDto>>.SuccessResponse(bookings));
     }
 
     [Authorize(Roles = "Admin")]
