@@ -27,7 +27,8 @@ public class CarService
 
     public async Task<decimal?> GetEstimatedPriceAsync(int carId, DateOnly startDate, DateOnly endDate)
     {
-        if (endDate <= startDate)
+        var rentalDays = endDate.DayNumber - startDate.DayNumber;
+        if (rentalDays <= 0 || rentalDays > RentalPricing.MaximumRentalDays)
             return null;
 
         var car = await _context.Cars.FindAsync(carId);

@@ -1,5 +1,7 @@
 public static class RentalPricing
 {
+    public const int MaximumRentalDays = 365;
+
     private static readonly (int Days, Func<Car, decimal> Price)[] Tiers =
     [
         (1, car => car.PricePerDay),
@@ -13,6 +15,8 @@ public static class RentalPricing
         var rentalDays = end.DayNumber - start.DayNumber;
         if (rentalDays <= 0)
             throw new ArgumentOutOfRangeException(nameof(end), "End date must be after start date.");
+        if (rentalDays > MaximumRentalDays)
+            throw new ArgumentOutOfRangeException(nameof(end), $"Rental period cannot exceed {MaximumRentalDays} days.");
 
         var prices = new decimal[rentalDays + 1];
         for (var coveredDays = 1; coveredDays <= rentalDays; coveredDays++)

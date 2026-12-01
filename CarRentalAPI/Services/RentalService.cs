@@ -230,7 +230,7 @@ public class RentalService
         if (!BookingStatusRules.TryParse(statusString, out var status))
             throw new BadRequestException($"Invalid application status: {statusString}");
 
-        var application = await _context.Bookings.FindAsync(applicationId)
+        var application = await _context.Bookings.Include(item => item.Car).FirstOrDefaultAsync(item => item.Id == applicationId)
             ?? throw new NotFoundException($"Booking with ID {applicationId} not found");
         EnsureTransition(application.Status, status);
         if (BookingStatusRules.IsBlocking(status))
@@ -239,7 +239,18 @@ public class RentalService
         var previousStatus = application.Status;
         application.Status = status;
         application.AdminMessage = messageToCustomer;
-        AddStatusHistory(application, previousStatus, status, changedByUserId, messageToCustomer);
+        var historyNote = messageToCustomer;
+        if (status == BookingStatus.Completed)
+        {
+            var returnedAt = DateTime.UtcNow;
+            var lateDays = CalculateLateReturnDays(application, returnedAt);
+            application.ReturnedAt = returnedAt;
+            application.LateFee = lateDays * application.Car.PricePerDay;
+            historyNote = lateDays > 0
+                ? $"Vehicle returned {lateDays} day(s) late."
+                : "Vehicle returned.";
+        }
+        AddStatusHistory(application, previousStatus, status, changedByUserId, historyNote);
         await _context.SaveChangesAsync();
 
         _logger.LogInformation("Booking {BookingId} status updated to {Status}", applicationId, status);
@@ -268,10 +279,7 @@ public class RentalService
         EnsureTransition(booking.Status, BookingStatus.Completed);
 
         var returnedAt = DateTime.UtcNow;
-        var returnedDateLocal = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(
-            new DateTimeOffset(DateTime.SpecifyKind(returnedAt, DateTimeKind.Utc)), BusinessTimeZone).DateTime);
-        var graceDays = _configuration.GetValue("Booking:LateReturnGraceDays", 0);
-        var lateDays = Math.Max(0, returnedDateLocal.DayNumber - DateOnly.FromDateTime(booking.EndDate).DayNumber - graceDays);
+        var lateDays = CalculateLateReturnDays(booking, returnedAt);
         var previousStatus = booking.Status;
         booking.Status = BookingStatus.Completed;
         booking.ReturnedAt = returnedAt;
@@ -305,7 +313,8 @@ public class RentalService
     private void ValidateBookingDates(BookingDto dto)
     {
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, BusinessTimeZone).DateTime);
-        var maximumRentalDays = _configuration.GetValue("Booking:MaximumRentalDays", 365);
+        var configuredMaximumRentalDays = _configuration.GetValue("Booking:MaximumRentalDays", RentalPricing.MaximumRentalDays);
+        var maximumRentalDays = Math.Min(configuredMaximumRentalDays, RentalPricing.MaximumRentalDays);
 
         if (dto.StartDate < today)
             throw new BadRequestException("Booking start date cannot be in the past.");
@@ -320,6 +329,14 @@ public class RentalService
         {
             throw new BadRequestException("DriverLicenseUrl must be a valid HTTP or HTTPS URL no longer than 2048 characters.");
         }
+    }
+
+    private int CalculateLateReturnDays(Booking booking, DateTime returnedAt)
+    {
+        var returnedDateLocal = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(
+            new DateTimeOffset(DateTime.SpecifyKind(returnedAt, DateTimeKind.Utc)), BusinessTimeZone).DateTime);
+        var graceDays = _configuration.GetValue("Booking:LateReturnGraceDays", 0);
+        return Math.Max(0, returnedDateLocal.DayNumber - DateOnly.FromDateTime(booking.EndDate).DayNumber - graceDays);
     }
 
     private async Task EnsureNoOverlap(Booking booking)
