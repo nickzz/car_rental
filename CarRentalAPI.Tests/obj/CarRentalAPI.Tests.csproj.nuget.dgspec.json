@@ -169,10 +169,6 @@
               "target": "Package",
               "version": "[9.0.7, )"
             },
-            "Microsoft.AspNetCore.OpenApi": {
-              "target": "Package",
-              "version": "[9.0.5, )"
-            },
             "Microsoft.EntityFrameworkCore": {
               "target": "Package",
               "version": "[9.0.7, )"
@@ -186,14 +182,6 @@
             "Microsoft.EntityFrameworkCore.Tools": {
               "target": "Package",
               "version": "[9.0.7, )"
-            },
-            "MiniProfiler.AspNetCore.Mvc": {
-              "target": "Package",
-              "version": "[4.5.4, )"
-            },
-            "MiniProfiler.EntityFrameworkCore": {
-              "target": "Package",
-              "version": "[4.5.4, )"
             },
             "Npgsql.EntityFrameworkCore.PostgreSQL": {
               "target": "Package",
