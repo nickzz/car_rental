@@ -1,5 +1,12 @@
 using System.ComponentModel.DataAnnotations;
 
+public enum CarStatus
+{
+    Available,
+    Maintenance,
+    Retired
+}
+
 public class Car
 {
     public int Id { get; set; }
@@ -34,6 +41,10 @@ public class Car
     [Required(ErrorMessage = "Price per month is required")]
     [Range(0.01, 100000, ErrorMessage = "Price per month must be between RM 0.01 and RM 100,000")]
     public decimal PricePerMonth { get; set; }
+
+    public CarStatus Status { get; set; } = CarStatus.Available;
+
+    public uint Version { get; set; }
 
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }

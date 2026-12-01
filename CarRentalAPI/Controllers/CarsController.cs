@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authorization;
 using Asp.Versioning;
 
@@ -20,45 +19,45 @@ public class CarsController : ControllerBase
     public async Task<IActionResult> GetAllCars()
     {
         var cars = await _carService.GetAllCars();
-        return Ok(cars);
+        return Ok(ApiResponse<IEnumerable<CarResponseDto>>.SuccessResponse(cars.Select(CarResponseDto.From)));
     }
 
     [Authorize]
     [HttpGet("available")]
-    public async Task<IActionResult> GetAvailableCars(DateTime startDate, DateTime endDate)
+    public async Task<IActionResult> GetAvailableCars(DateOnly startDate, DateOnly endDate)
     {
         if (startDate >= endDate)
-            return BadRequest("End date must be after start date");
+            return BadRequest(ApiResponse.ErrorResult("End date must be after start date."));
 
         var availableCars = await _carService.GetAvailableCarsAsync(startDate, endDate);
-        return Ok(availableCars);
+        return Ok(ApiResponse<IEnumerable<CarResponseDto>>.SuccessResponse(availableCars.Select(CarResponseDto.From)));
     }
 
     [HttpGet("{carId}/estimate")]
-    public async Task<IActionResult> GetEstimatedPrice(int carId, DateTime startDate, DateTime endDate)
+    public async Task<IActionResult> GetEstimatedPrice(int carId, DateOnly startDate, DateOnly endDate)
     {
         var totalPrice = await _carService.GetEstimatedPriceAsync(carId, startDate, endDate);
 
         if (totalPrice == null)
-            return BadRequest("Invalid request or car not found");
+            return BadRequest(ApiResponse.ErrorResult("Invalid request or car not found."));
 
-        return Ok(totalPrice);
+        return Ok(ApiResponse<decimal>.SuccessResponse(totalPrice.Value));
     }
 
     [Authorize(Roles = "Admin")]
     [HttpPost("AddCar")]
-    public async Task<IActionResult> AddCar(Car car)
+    public async Task<IActionResult> AddCar(CarDto car)
     {
         await _carService.AddCar(car);
-        return Ok("Car added");
+        return Ok(ApiResponse.SuccessResult("Car added."));
     }
 
     [Authorize(Roles = "Admin")]
     [HttpPut("UpdateCar/{id}")]
-    public async Task<IActionResult> UpdateCar(int id, Car car)
+    public async Task<IActionResult> UpdateCar(int id, CarDto car)
     {
         await _carService.UpdateCar(id, car);
-        return Ok("Car updated");
+        return Ok(ApiResponse.SuccessResult("Car updated."));
     }
 
     [Authorize(Roles = "Admin")]
@@ -66,7 +65,7 @@ public class CarsController : ControllerBase
     public async Task<IActionResult> DeleteCar(int id)
     {
         await _carService.DeleteCar(id);
-        return Ok("Car deleted");
+        return Ok(ApiResponse.SuccessResult("Car deleted."));
     }
 
 }
